@@ -1,0 +1,52 @@
+// Tokens oficiales de RUTA (años 50 / ¡Colombia sobre ruedas!)
+
+$ruta-green: #253d36;
+$ruta-green-deep: #1a2c27;
+$ruta-green-light: #315147;
+
+$ruta-cream: #e9d8b5;
+$ruta-cream-light: #f5ebd5;
+$ruta-cream-dark: #d6c096;
+
+$ruta-red: #bd4938;
+$ruta-red-deep: #983628;
+
+$ruta-yellow: #d9a441;
+$ruta-yellow-bright: #e8b95c;
+$ruta-yellow-deep: #b38025;
+
+$ruta-blue: #344e69;
+$ruta-blue-deep: #24384c;
+
+$ruta-ink: #423b32;
+$ruta-ink-deep: #2b261f;
+
+$font-display: 'Bree Serif', Georgia, serif;
+$font-card: 'Roboto Condensed', 'Arial Narrow', sans-serif;
+$font-ui: 'Nunito Sans', system-ui, -apple-system, sans-serif;
+
+:root {
+  --ruta-green: #{$ruta-green};
+  --ruta-green-deep: #{$ruta-green-deep};
+  --ruta-green-light: #{$ruta-green-light};
+  --ruta-cream: #{$ruta-cream};
+  --ruta-cream-light: #{$ruta-cream-light};
+  --ruta-cream-dark: #{$ruta-cream-dark};
+  --ruta-red: #{$ruta-red};
+  --ruta-red-deep: #{$ruta-red-deep};
+  --ruta-yellow: #{$ruta-yellow};
+  --ruta-yellow-bright: #{$ruta-yellow-bright};
+  --ruta-yellow-deep: #{$ruta-yellow-deep};
+  --ruta-blue: #{$ruta-blue};
+  --ruta-blue-deep: #{$ruta-blue-deep};
+  --ruta-ink: #{$ruta-ink};
+  --ruta-ink-deep: #{$ruta-ink-deep};
+
+  --font-display: #{$font-display};
+  --font-card: #{$font-card};
+  --font-ui: #{$font-ui};
+
+  --ruta-shadow-card: 0 4px 10px rgba(43, 38, 31, 0.34), 0 1px 2px rgba(43, 38, 31, 0.42);
+  --ruta-shadow-card-hover: 0 12px 22px rgba(43, 38, 31, 0.45), 0 3px 6px rgba(43, 38, 31, 0.35);
+  --ruta-shadow-panel: 0 10px 28px rgba(26, 44, 39, 0.42), inset 0 1px 0 rgba(245, 235, 213, 0.55);
+}

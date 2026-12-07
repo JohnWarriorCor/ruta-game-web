@@ -1,0 +1,19 @@
+{
+  "name": "RUTA — ¡Colombia sobre ruedas!",
+  "short_name": "RUTA",
+  "description": "Juego de cartas estratégico multijugador de recorridos de 1.000 kilómetros con estética retro de los años 50.",
+  "theme_color": "#253D36",
+  "background_color": "#253D36",
+  "display": "standalone",
+  "orientation": "landscape",
+  "scope": "/",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "icons/ruta-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

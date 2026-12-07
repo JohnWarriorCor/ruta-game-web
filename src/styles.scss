@@ -1,0 +1,135 @@
+@use 'tokens' as *;
+@use 'textures';
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    font-family: var(--font-ui);
+    background-color: var(--ruta-green-deep);
+    color: var(--ruta-ink);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-card {
+    font-family: var(--font-card);
+  }
+}
+
+// Botones táctiles inspirados en fichas de tablero impreso
+.ruta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: var(--font-card);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 2px solid var(--ruta-ink-deep);
+  border-radius: 10px;
+  padding: 0.6rem 1.15rem;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+  box-shadow: 0 3px 0 var(--ruta-ink-deep);
+  user-select: none;
+
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 0 var(--ruta-ink-deep);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--ruta-ink-deep);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--ruta-yellow-bright);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.ruta-btn-primary {
+  background-color: var(--ruta-yellow);
+  color: var(--ruta-ink-deep);
+
+  &:hover:not(:disabled) {
+    background-color: var(--ruta-yellow-bright);
+  }
+}
+
+.ruta-btn-green {
+  background-color: var(--ruta-green);
+  color: var(--ruta-cream-light);
+
+  &:hover:not(:disabled) {
+    background-color: var(--ruta-green-light);
+  }
+}
+
+.ruta-btn-red {
+  background-color: var(--ruta-red);
+  color: var(--ruta-cream-light);
+
+  &:hover:not(:disabled) {
+    background-color: var(--ruta-red-deep);
+  }
+}
+
+.ruta-btn-blue {
+  background-color: var(--ruta-blue);
+  color: var(--ruta-cream-light);
+
+  &:hover:not(:disabled) {
+    background-color: var(--ruta-blue-deep);
+  }
+}
+
+.ruta-btn-cream {
+  background-color: var(--ruta-cream-light);
+  color: var(--ruta-ink-deep);
+
+  &:hover:not(:disabled) {
+    background-color: var(--ruta-cream);
+  }
+}
+
+// Ajustes ligeros PrimeNG Dialog / Toast en paleta RUTA
+.p-dialog.ruta-dialog {
+  border: 3px solid var(--ruta-ink);
+  border-radius: 16px;
+  box-shadow: 0 0 0 2px var(--ruta-yellow), 0 18px 40px rgba(20, 17, 14, 0.55);
+  background: var(--ruta-cream);
+  color: var(--ruta-ink);
+  overflow: hidden;
+
+  .p-dialog-header {
+    background: var(--ruta-green);
+    color: var(--ruta-cream-light);
+    font-family: var(--font-display);
+    border-bottom: 3px solid var(--ruta-yellow);
+    padding: 0.9rem 1.25rem;
+  }
+
+  .p-dialog-content {
+    background: var(--ruta-cream);
+    color: var(--ruta-ink);
+    padding: 1.15rem 1.25rem;
+  }
+}

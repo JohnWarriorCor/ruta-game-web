@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Ícono RUTA">
+  <rect width="512" height="512" rx="96" fill="#253D36"/>
+  <rect x="24" y="24" width="464" height="464" rx="76" fill="none" stroke="#E9D8B5" stroke-width="14"/>
+  <rect x="44" y="44" width="424" height="424" rx="60" fill="none" stroke="#D9A441" stroke-width="8"/>
+  <path d="M96 364 C160 290, 352 290, 416 364" fill="none" stroke="#423B32" stroke-width="46" stroke-linecap="round"/>
+  <path d="M96 364 C160 290, 352 290, 416 364" fill="none" stroke="#D9A441" stroke-width="7" stroke-dasharray="22 18" stroke-linecap="round"/>
+  <rect x="86" y="132" width="340" height="128" rx="24" fill="#BD4938" stroke="#423B32" stroke-width="10"/>
+  <text x="256" y="220" text-anchor="middle" font-family="Georgia, serif" font-weight="bold" font-size="104" fill="#E9D8B5" letter-spacing="6">RUTA</text>
+  <text x="256" y="424" text-anchor="middle" font-family="Arial Narrow, sans-serif" font-weight="bold" font-size="38" fill="#E9D8B5" letter-spacing="4">1000 KM</text>
+</svg>
