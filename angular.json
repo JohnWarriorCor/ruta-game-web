@@ -38,6 +38,11 @@
                 "output": "img"
               },
               {
+                "glob": "*.ico",
+                "input": "img",
+                "output": "img"
+              },
+              {
                 "glob": "*.mp3",
                 "input": "media",
                 "output": "media"
@@ -54,8 +59,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "900kB",
-                  "maximumError": "1.5MB"
+                  "maximumWarning": "1.45MB",
+                  "maximumError": "1.8MB"
                 },
                 {
                   "type": "anyComponentStyle",

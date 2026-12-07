@@ -1,0 +1,347 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (Cloud Firestore - Standard Edition, Spark Plan)
+// ===============================================================
+//
+// 1. Collection: users
+//    Document ID: {uid} (Firebase Auth UID)
+//    Fields:
+//      - uid: string (required, immutable, must equal {uid})
+//      - displayName: string (required, 2..24 chars)
+//      - city: string (required, 0..36 chars)
+//      - vehicle: string (required, 'yellow' | 'red' | 'green' | 'blue' | 'cream' | 'ink')
+//      - isGuest: bool (required)
+//      - createdAt: int (required, immutable, epoch ms >= 0)
+//      - updatedAt: int (required, epoch ms >= 0)
+//      - stats: map (required, exact keys: gamesPlayed, gamesWon, totalKm, coupFourreCount; all int >= 0)
+//
+// 2. Collection: roomCodes
+//    Document ID: {code} (6-character uppercase room code)
+//    Fields:
+//      - code: string (required, immutable, 6 chars, must equal {code})
+//      - roomId: string (required, immutable, 5..64 chars)
+//      - name: string (required, immutable, 2..40 chars)
+//      - hostUid: string (required, 1..128 chars; immutable for non-host players)
+//      - hostName: string (required, 2..24 chars; immutable for non-host players)
+//      - status: string (required, 'waiting' | 'playing' | 'finished'; must start as 'waiting')
+//      - maxPlayers: int (required, immutable, 2..6)
+//      - playerCount: int (required, 0..6 and <= maxPlayers)
+//      - isPublic: bool (required, immutable)
+//      - participantUids: list<string> (required, size <= 6, each 1..128 chars)
+//      - createdAt: int (required, immutable, epoch ms >= 0)
+//      - updatedAt: int (required, epoch ms >= 0)
+//
+// 3. Collection: matchHistory
+//    Document ID: {matchId}
+//    Fields:
+//      - matchId: string (required, 1..128 chars, must equal {matchId})
+//      - roomCode: string (required, 6 chars)
+//      - finishedAt: int (required, epoch ms >= 0)
+//      - winnerUid: string (required, 1..128 chars)
+//      - winnerName: string (required, 1..40 chars)
+//      - playerCount: int (required, 2..6)
+//      - participantUids: list<string> (required, size 1..6, each 1..128 chars)
+//      - standings: list<map> (required, size == playerCount; each item has exact keys:
+//        uid, name, vehicle, distanceKm, score, safetiesCount, coupFourreCount)
+//
+// Note on Spark Client-Trust Boundary:
+//   Without Cloud Functions, match execution runs in the host client browser.
+//   These rules enforce authentication, ownership, schema strictness, field
+//   immutability, and payload size bounds within Spark limits.
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidUid(uid) {
+      return uid is string && uid.size() >= 1 && uid.size() <= 128;
+    }
+
+    function isValidVehicle(vehicle) {
+      return vehicle is string &&
+        vehicle in ['yellow', 'red', 'green', 'blue', 'cream', 'ink'];
+    }
+
+    function isValidUidList(uids, maxLen) {
+      return uids is list &&
+        uids.size() <= maxLen &&
+        (uids.size() < 1 || isValidUid(uids[0])) &&
+        (uids.size() < 2 || isValidUid(uids[1])) &&
+        (uids.size() < 3 || isValidUid(uids[2])) &&
+        (uids.size() < 4 || isValidUid(uids[3])) &&
+        (uids.size() < 5 || isValidUid(uids[4])) &&
+        (uids.size() < 6 || isValidUid(uids[5]));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUserStats(stats) {
+      let statKeys = ['gamesPlayed', 'gamesWon', 'totalKm', 'coupFourreCount'];
+      return stats is map &&
+        stats.keys().hasAll(statKeys) &&
+        stats.keys().hasOnly(statKeys) &&
+        stats.gamesPlayed is int && stats.gamesPlayed >= 0 &&
+        stats.gamesWon is int && stats.gamesWon >= 0 &&
+        stats.totalKm is int && stats.totalKm >= 0 &&
+        stats.coupFourreCount is int && stats.coupFourreCount >= 0;
+    }
+
+    function isValidUser(data, uid) {
+      let userKeys = [
+        'uid',
+        'displayName',
+        'city',
+        'vehicle',
+        'isGuest',
+        'createdAt',
+        'updatedAt',
+        'stats'
+      ];
+      return hasRequiredFields(userKeys) &&
+        hasOnlyAllowedFields(userKeys) &&
+        data.uid is string && data.uid == uid &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 24 &&
+        data.city is string && data.city.size() >= 0 && data.city.size() <= 36 &&
+        isValidVehicle(data.vehicle) &&
+        data.isGuest is bool &&
+        data.createdAt is int && data.createdAt >= 0 &&
+        data.updatedAt is int && data.updatedAt >= 0 &&
+        isValidUserStats(data.stats);
+    }
+
+    function isValidRoomCode(data, code) {
+      let roomKeys = [
+        'code',
+        'roomId',
+        'name',
+        'hostUid',
+        'hostName',
+        'status',
+        'maxPlayers',
+        'playerCount',
+        'isPublic',
+        'participantUids',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasRequiredFields(roomKeys) &&
+        hasOnlyAllowedFields(roomKeys) &&
+        data.code is string && data.code == code && data.code.size() == 6 &&
+        data.roomId is string && data.roomId.size() >= 5 && data.roomId.size() <= 64 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 40 &&
+        isValidUid(data.hostUid) &&
+        data.hostName is string && data.hostName.size() >= 2 && data.hostName.size() <= 24 &&
+        data.status in ['waiting', 'playing', 'finished'] &&
+        data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 6 &&
+        data.playerCount is int && data.playerCount >= 0 && data.playerCount <= 6 && data.playerCount <= data.maxPlayers &&
+        data.isPublic is bool &&
+        isValidUidList(data.participantUids, 6) &&
+        data.createdAt is int && data.createdAt >= 0 &&
+        data.updatedAt is int && data.updatedAt >= 0;
+    }
+
+    function isValidRoomStatusTransition(prevStatus, nextStatus) {
+      return nextStatus == prevStatus ||
+        (prevStatus == 'waiting' && nextStatus in ['playing', 'finished']) ||
+        (prevStatus == 'playing' && nextStatus == 'finished');
+    }
+
+    function isHostRoomUpdate() {
+      return resource.data.hostUid == request.auth.uid &&
+        areImmutableFieldsUnchanged(['code', 'roomId', 'name', 'maxPlayers', 'isPublic', 'createdAt']) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'playerCount',
+          'participantUids',
+          'updatedAt',
+          'hostUid',
+          'hostName'
+        ]) &&
+        isValidRoomStatusTransition(resource.data.status, request.resource.data.status) &&
+        (
+          request.resource.data.hostUid == resource.data.hostUid ||
+          request.resource.data.hostUid in request.resource.data.participantUids
+        );
+    }
+
+    function isJoiningRoom() {
+      return !(request.auth.uid in resource.data.participantUids) &&
+        (request.auth.uid in request.resource.data.participantUids) &&
+        request.resource.data.participantUids.hasAll(resource.data.participantUids) &&
+        request.resource.data.participantUids.size() == resource.data.participantUids.size() + 1;
+    }
+
+    function isLeavingRoom() {
+      return (request.auth.uid in resource.data.participantUids) &&
+        !(request.auth.uid in request.resource.data.participantUids) &&
+        resource.data.participantUids.hasAll(request.resource.data.participantUids) &&
+        request.resource.data.participantUids.size() + 1 == resource.data.participantUids.size();
+    }
+
+    function isPlayerJoinOrLeaveUpdate() {
+      return resource.data.status == 'waiting' &&
+        areImmutableFieldsUnchanged([
+          'code',
+          'roomId',
+          'name',
+          'hostUid',
+          'hostName',
+          'status',
+          'maxPlayers',
+          'isPublic',
+          'createdAt'
+        ]) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'participantUids',
+          'playerCount',
+          'updatedAt'
+        ]) &&
+        request.resource.data.playerCount <= resource.data.maxPlayers &&
+        (isJoiningRoom() || isLeavingRoom());
+    }
+
+    function isValidStanding(item) {
+      let standingKeys = [
+        'uid',
+        'name',
+        'vehicle',
+        'distanceKm',
+        'score',
+        'safetiesCount',
+        'coupFourreCount'
+      ];
+      return item is map &&
+        item.keys().hasAll(standingKeys) &&
+        item.keys().hasOnly(standingKeys) &&
+        isValidUid(item.uid) &&
+        item.name is string && item.name.size() >= 1 && item.name.size() <= 40 &&
+        isValidVehicle(item.vehicle) &&
+        item.distanceKm is int && item.distanceKm >= 0 &&
+        item.score is int && item.score >= 0 &&
+        item.safetiesCount is int && item.safetiesCount >= 0 && item.safetiesCount <= 4 &&
+        item.coupFourreCount is int && item.coupFourreCount >= 0 && item.coupFourreCount <= 4;
+    }
+
+    function isValidStandingsList(standings, expectedCount) {
+      return standings is list &&
+        standings.size() == expectedCount &&
+        (standings.size() < 1 || isValidStanding(standings[0])) &&
+        (standings.size() < 2 || isValidStanding(standings[1])) &&
+        (standings.size() < 3 || isValidStanding(standings[2])) &&
+        (standings.size() < 4 || isValidStanding(standings[3])) &&
+        (standings.size() < 5 || isValidStanding(standings[4])) &&
+        (standings.size() < 6 || isValidStanding(standings[5]));
+    }
+
+    function isValidMatchHistory(data, matchId) {
+      let matchKeys = [
+        'matchId',
+        'roomCode',
+        'finishedAt',
+        'winnerUid',
+        'winnerName',
+        'playerCount',
+        'participantUids',
+        'standings'
+      ];
+      return hasRequiredFields(matchKeys) &&
+        hasOnlyAllowedFields(matchKeys) &&
+        data.matchId is string && data.matchId == matchId && data.matchId.size() >= 1 && data.matchId.size() <= 128 &&
+        data.roomCode is string && data.roomCode.size() == 6 &&
+        data.finishedAt is int && data.finishedAt >= 0 &&
+        isValidUid(data.winnerUid) &&
+        data.winnerName is string && data.winnerName.size() >= 1 && data.winnerName.size() <= 40 &&
+        data.playerCount is int && data.playerCount >= 2 && data.playerCount <= 6 &&
+        isValidUidList(data.participantUids, 6) &&
+        data.participantUids.size() >= 1 &&
+        isValidStandingsList(data.standings, data.playerCount);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create: if isOwner(uid) &&
+        uidUnchanged() &&
+        isValidUser(request.resource.data, uid);
+      allow update: if isOwner(uid) &&
+        isDocOwner() &&
+        uidNotModified() &&
+        areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+        isValidUser(request.resource.data, uid);
+      allow delete: if false;
+    }
+
+    match /roomCodes/{code} {
+      allow get, list: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        isValidRoomCode(request.resource.data, code) &&
+        request.resource.data.hostUid == request.auth.uid &&
+        request.resource.data.status == 'waiting' &&
+        request.auth.uid in request.resource.data.participantUids;
+      allow update: if isAuthenticated() &&
+        isValidRoomCode(request.resource.data, code) &&
+        (isHostRoomUpdate() || isPlayerJoinOrLeaveUpdate());
+      allow delete: if isAuthenticated() &&
+        resource.data.hostUid == request.auth.uid;
+    }
+
+    match /matchHistory/{matchId} {
+      allow get, list: if isAuthenticated() &&
+        request.auth.uid in resource.data.participantUids;
+      allow create: if isAuthenticated() &&
+        request.auth.uid in request.resource.data.participantUids &&
+        isValidMatchHistory(request.resource.data, matchId);
+      allow update, delete: if false;
+    }
+
+    // Default deny for any unspecified collection or subcollection
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

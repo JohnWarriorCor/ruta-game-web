@@ -19,7 +19,19 @@ import { VehicleAvatarComponent } from '../../../../shared/components/vehicle-av
       padding: 0.45rem 0.6rem;
       min-width: 0;
       text-align: left;
+      cursor: pointer;
       transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+
+      &:hover {
+        transform: translateY(-2px);
+      }
+    }
+
+    .rival-card--inspected {
+      border-color: var(--ruta-gold);
+      box-shadow:
+        0 0 0 3px rgba(217, 164, 65, 0.72),
+        0 6px 14px rgba(20, 17, 14, 0.45);
     }
 
     .rival-card--targetable {
@@ -49,8 +61,9 @@ import { VehicleAvatarComponent } from '../../../../shared/components/vehicle-av
           type="button"
           class="rival-card w-full"
           [class.rival-card--targetable]="isTargetable(rival.id)"
-          [disabled]="!isTargetable(rival.id)"
-          (click)="onSelectTarget(rival.id)"
+          [class.rival-card--inspected]="!isTargetable(rival.id) && inspectedPlayerId() === rival.id"
+          (click)="onCardClick(rival.id)"
+          [title]="isTargetable(rival.id) ? 'Atacar a ' + rival.name : 'Ver zona completa de ' + rival.name"
         >
           <div class="flex items-center justify-between gap-1.5">
             <div class="flex items-center gap-1.5 min-w-0">
@@ -75,6 +88,16 @@ import { VehicleAvatarComponent } from '../../../../shared/components/vehicle-av
               <i class="fa-solid fa-layer-group text-[#D9A441]" aria-hidden="true"></i>
               {{ rival.hand.length }}
             </span>
+          </div>
+
+          <!-- Barra compacta de progreso -->
+          <div class="w-full h-1.5 rounded-full bg-[#423B32]/20 overflow-hidden mt-1.5">
+            <div
+              class="h-full rounded-full transition-all duration-300"
+              [class.bg-[#253D36]]="activePlayerId() !== rival.id"
+              [class.bg-[#BD4938]]="activePlayerId() === rival.id"
+              [style.width.%]="progressPercent(rival.distanceKm)"
+            ></div>
           </div>
 
           <div class="flex flex-wrap items-center gap-1 mt-1.5">
@@ -120,6 +143,14 @@ import { VehicleAvatarComponent } from '../../../../shared/components/vehicle-av
               <span class="ml-auto px-1.5 py-0.5 rounded bg-[#BD4938] text-[#F5EBD5] font-card text-[10px] font-bold uppercase">
                 Atacar aquí
               </span>
+            } @else if (inspectedPlayerId() === rival.id) {
+              <span class="ml-auto px-1.5 py-0.5 rounded bg-[#D9A441] text-[#2B261F] font-card text-[10px] font-bold uppercase">
+                <i class="fa-solid fa-eye mr-0.5" aria-hidden="true"></i>Viendo
+              </span>
+            } @else {
+              <span class="ml-auto px-1.5 py-0.5 rounded bg-[#423B32]/15 text-[#253D36] font-card text-[10px] font-bold">
+                <i class="fa-solid fa-magnifying-glass mr-0.5" aria-hidden="true"></i>Ver zona
+              </span>
             }
           </div>
         </button>
@@ -130,17 +161,28 @@ import { VehicleAvatarComponent } from '../../../../shared/components/vehicle-av
 export class PlayerPanelComponent {
   readonly opponents = input.required<PlayerState[]>();
   readonly targetableIds = input<string[]>([]);
+  readonly inspectedPlayerId = input<string | null>(null);
+  readonly activePlayerId = input<string | null>(null);
+  readonly targetKm = input<number>(1000);
 
   readonly targetSelected = output<string>();
+  readonly inspectSelected = output<string>();
 
   protected isTargetable(playerId: string): boolean {
     return this.targetableIds().includes(playerId);
   }
 
-  protected onSelectTarget(playerId: string): void {
+  protected onCardClick(playerId: string): void {
     if (this.isTargetable(playerId)) {
       this.targetSelected.emit(playerId);
+      return;
     }
+    this.inspectSelected.emit(playerId);
+  }
+
+  protected progressPercent(distanceKm: number): number {
+    const target = Math.max(1, this.targetKm());
+    return Math.min(100, Math.round((distanceKm / target) * 100));
   }
 
   protected isMoving(player: PlayerState): boolean {

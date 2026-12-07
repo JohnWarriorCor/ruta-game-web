@@ -154,3 +154,31 @@
 - **Justificación:** Preserva íntegra la portada original en la interfaz, cumple cuotas de peso social media y ofrece control inmediato y persistente de la música de fondo.
 - **Alternativas descartadas:** Incrustar `portada.png` (`>1.7 MB`) directamente en `og:image` (riesgo de rechazo en WhatsApp) o precargar `11.4 MB` de audio en el Service Worker.
 - **Impacto:** `angular.json`, `src/index.html`, `public/og-portada.jpg`, `SoundEffectsService`, `HomeComponent`, `LobbyComponent`, `GameBoardComponent`, despliegue en `https://rutagameweb.web.app`.
+
+## DEC-019 — Multijugador Online en Tiempo Real 100 % Realtime Database (Spark), Perfiles, Chat Flotante, Botón Móvil y Zonas Rivales
+- **Fecha:** 2026-12-07
+- **Contexto:** El usuario solicitó habilitar juego online con creación de perfiles, creación/unión de salas, chat flotante, botón flotante de robar mazo en dispositivos móviles e inspección de las zonas de los otros jugadores, solicitando expresamente usar Firebase Realtime Database en lugar de Cloud Firestore para operar de forma gratuita dentro de Spark.
+- **Decisión:**
+  1. **Consolidación 100 % Spark en Auth + Realtime Database (`database.rules.json`, `docs/DATABASE_SCHEMA.md`):** Eliminar `firestore.rules`/`firestore.indexes.json` y almacenar perfiles (`/users/{uid}`), índice de salas (`/roomCodes/{code}`), historial personal (`/matchHistory/{uid}/{matchId}`), salas/presencia (`/rooms/{roomId}`), estado/manos privadas (`/games/{roomId}`) y chat (`/chats/{roomId}`) en RTDB con modelo Host-Authoritative y reglas declarativas estrictas.
+  2. **Perfiles y Salas Online:** Implementar `AuthService` (acceso rápido anónimo o correo/contraseña con vinculación opcional), `ProfileComponent` (`/profile`), `OnlineRoomService` y `OnlineLobbyComponent` (`/online`, `/online/:code`) con códigos de 6 caracteres, salas públicas/privadas, presencia `onDisconnect`, bots opcionales para completar asientos y transición automática a `/table`.
+  3. **Experiencia en Mesa (`GameBoardComponent`):** Añadir `FloatingChatComponent` (esquina inferior derecha), botón flotante móvil `.mobile-draw-fab` (esquina inferior izquierda en `< 768px` durante `phase === 'draw'`) y selector interactivo en `PlayerPanelComponent` + pestañas sobre `CardZoneComponent` para inspeccionar la zona completa de cualquier rival sin perder visibilidad de la mano propia.
+- **Justificación:** Cumple al 100 % la solicitud del usuario manteniendo cero costos Spark, sin Cloud Functions ni Storage, y conservando intacto el modo local/CPU.
+- **Alternativas descartadas:** Arquitectura híbrida Firestore + RTDB tras indicación explícita del usuario.
+- **Impacto:** `FirebaseClientService`, `AuthService`, `OnlineRoomService`, `GameSessionService`, `ProfileComponent`, `OnlineLobbyComponent`, `FloatingChatComponent`, `GameBoardComponent`, `PlayerPanelComponent`, `CardZoneComponent`, `database.rules.json`, `firebase.json`.
+
+## DEC-020 — Activación de Cloud Firestore Standard + Realtime Database Híbrido Spark
+- **Fecha:** 2026-12-07
+- **Contexto:** Tras habilitar en `rutagameweb` tanto la instancia RTDB (`rutagameweb-default-rtdb` en `us-central1`) como Cloud Firestore `(default)` (`STANDARD`, `us-east1`), el usuario autorizó usar Firestore dentro del plan gratuito Spark junto con Realtime Database.
+- **Decisión:** Adoptar la arquitectura híbrida documentada en `docs/ARCHITECTURE.md` y `.agents/rules/firebase-spark.md`:
+  - **Cloud Firestore:** `/users/{uid}`, `/roomCodes/{code}` y `/matchHistory/{matchId}` protegidos con `firestore.rules` (redactadas por `firestore-rules-author`) e índices en `firestore.indexes.json`.
+  - **Realtime Database:** `/rooms/{roomId}`, `/games/{roomId}` y `/chats/{roomId}` protegidos con `database.rules.json`, corrigiendo además el reenganche del feed de salas públicas tras autenticarse el usuario.
+- **Justificación:** Elimina el error `504 Gateway Timeout` previo a la creación de RTDB, aprovecha consultas indexadas e historial compartido en Firestore y mantiene RTDB para sincronización y presencia en tiempo real dentro de las cuotas gratuitas Spark.
+- **Impacto:** `FirebaseClientService`, `AuthService`, `OnlineRoomService`, `firestore.rules`, `firestore.indexes.json`, `database.rules.json`, `firebase.json`, `docs/DATABASE_SCHEMA.md`.
+
+## DEC-021 — Reconexión a Salas en Curso y Eliminación Completa de Salas
+- **Fecha:** 2026-12-07
+- **Contexto:** El usuario solicitó poder volver a conectarse a una sala tras abandonar temporalmente una partida en curso y poder eliminar salas creadas.
+- **Decisión:**
+  1. **Reconexión:** `OnlineRoomService` mantiene la suscripción reactiva `myActiveRooms` (`participantUids array-contains uid` en Firestore) y auto-restaura al autenticarse la última sala guardada tras recargas; salir de `/table` durante `playing` marca `connected: false` preservando asiento, mano y zona en RTDB para reingresar con 1 clic desde `HomeComponent` o `OnlineLobbyComponent` (`myReconnectableRooms`).
+  2. **Eliminación de sala:** Solo el `hostUid` puede eliminar una sala desde la lista, la sala de espera o la mesa (con confirmación en UI). En `database.rules.json` se habilitó el borrado de `chats/$roomId`, `games/$roomId`, `rooms/$roomId/players` y `rooms/$roomId/presence` cuando `!newData.exists()` para `hostUid`, eliminando `rooms/$roomId/meta` al final y el documento `/roomCodes/{code}` en Firestore; si había otros participantes conectados, detectan la desaparición de `meta` y reciben aviso.
+- **Impacto:** `database.rules.json`, `OnlineRoomService`, `OnlineLobbyComponent`, `GameBoardComponent`, `HomeComponent`.

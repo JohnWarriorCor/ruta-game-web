@@ -11,6 +11,7 @@ export const environment = {
     apiKey: 'REEMPLAZAR_FIREBASE_API_KEY',
     authDomain: 'tu-proyecto.firebaseapp.com',
     projectId: 'tu-proyecto',
+    databaseURL: 'https://tu-proyecto-default-rtdb.firebaseio.com',
     storageBucket: 'tu-proyecto.firebasestorage.app',
     messagingSenderId: '000000000000',
     appId: '1:000000000000:web:reemplazar',

@@ -21,9 +21,14 @@ Videojuego web estratégico de cartas inspirado en la geografía, carreteras, se
   - **Seguridad / Protecciones (`SEGURIDAD`):** Vehículo de Emergencia (`emergancia.png`), Camión Cisterna (`cisterna.png`), Neumáticos Antipinchazos (`neumatico.png`), As del Volante (`as_volante.png`).
 - **Identidades vehiculares colombianas (6 pilotos diferenciados):** Jeep Willys Cafetero, Chiva Andina, Tractomula del Magdalena, Renault 4 Clásico, Bus Escalera Boyacense y Taxi Amarillo Urbano.
 
-### Experiencia de Usuario, Audio, PWA y Social
-- **Pantallas:** Portada principal (`/`), Sala de configuración individual (`/lobby`) y Mesa de juego responsiva con prioridad landscape (`/table`), además de diálogos interactivos de Reglas/Catálogo y Acerca de RUTA.
-- **Mesa interactiva:** tablero con pistas de recorrido hasta 1.000 km, cortina de privacidad opcional para juego local por turnos, historial de jugadas y persistencia automática en `localStorage`.
+### Experiencia de Usuario, Online, Audio, PWA y Social
+- **Perfiles y Multijugador Online (`/profile`, `/online`):**
+  - Autenticación con **Firebase Authentication** (acceso rápido como Piloto Invitado o cuenta con correo/contraseña vinculable) y perfil editable guardado en **Firebase Realtime Database** (apodo, ciudad, vehículo clásico, estadísticas e historial personal).
+  - Creación de salas públicas o privadas (2 a 6 jugadores individuales) con código de invitación de 6 caracteres, enlace compartible, lista en vivo de salas abiertas, indicador de conexión (`onDisconnect`) y sincronización Host-Authoritative con manos privadas separadas por `uid` en `database.rules.json`.
+- **Pantallas y Mesa Interactiva (`/table`):**
+  - Portada principal (`/`), Perfil (`/profile`), Salas Online (`/online`), Nueva Partida Local (`/lobby`) y Mesa de juego responsiva con prioridad landscape (`/table`).
+  - **Inspección de zonas de rivales:** haz clic en cualquier tarjeta de competidor o en las pestañas de piloto para ver su zona completa de cartas (Marcha, Límite de 50, Protecciones/Coup Fourré y pilas de 25–200 km) y regresa en un toque a tu propia zona.
+  - **Controles móviles y chat flotante:** botón flotante dedicado en móviles (`< 768px`) para robar carta del mazo sin hacer scroll y **chat flotante** en tiempo real en sala de espera y mesa de juego.
 - **Audio retro y música ambiental:**
   - Sintetizador de efectos sonoros en Web Audio API (`Efectos ON / OFF`).
   - Pista de fondo `media/colombia8bit.mp3` en bucle con desbloqueo tras la primera interacción del jugador y botón independiente **`Música ON / Música OFF`** persistido en `localStorage`.
@@ -54,9 +59,9 @@ Videojuego web estratégico de cartas inspirado en la geografía, carreteras, se
     ├── environments/           # environment.example.ts (en Git) y environment.ts (ignorado)
     └── app/
         ├── engine/             # Motor puro TypeScript (catalog, rules, turn, scoring, state)
-        ├── core/               # Assets, audio, sesión con Signals y cliente Firebase
-        ├── features/           # Pantallas: home, lobby y table (mesa + componentes)
-        └── shared/             # Cartas, avatares, logo y diálogos reutilizables
+        ├── core/               # Assets, audio, Auth, Realtime Database, sesión y Firebase
+        ├── features/           # Pantallas: home, profile, online, lobby y table
+        └── shared/             # Cartas, chat flotante, avatares, logo y diálogos
 ```
 
 ---
@@ -121,11 +126,11 @@ npx ng build
 ```
 Los archivos compilados listos para distribución (incluyendo PWA, `/img/`, `/media/colombia8bit.mp3` y `/og-portada.jpg`) se generan en `dist/ruta-game-web/browser/`.
 
-### 6. Desplegar en Firebase Hosting (opcional)
-Asegúrate de tener configurado `.firebaserc` con tu proyecto y `src/environments/environment.ts` con tus datos reales:
+### 6. Desplegar en Firebase Hosting y Reglas RTDB (opcional)
+Asegúrate de tener configurado `.firebaserc`, la instancia de **Realtime Database** creada en Firebase Console y `src/environments/environment.ts` con tus datos reales (incluyendo `databaseURL`):
 ```bash
 firebase login
-firebase deploy --only hosting
+firebase deploy --only "hosting,database"
 ```
 
 ---

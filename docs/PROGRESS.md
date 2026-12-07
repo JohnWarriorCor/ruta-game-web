@@ -1,35 +1,24 @@
 # Registro de Progreso — RUTA
 
-- **Estado actual:** Aplicación publicada en **Firebase Hosting** (`https://rutagameweb.web.app`), con **100 % de las 19 cartas + reverso + portada utilizando las imágenes PNG originales de `img/`** (`DEC-017`), pista musical de fondo `media/colombia8bit.mp3` con interruptor persistente y metadatos **Open Graph** basados en la portada (`DEC-018`).
+- **Estado actual:** Aplicación publicada y operativa en **Firebase Hosting (`https://rutagameweb.web.app`)** con backend híbrido **Firebase Spark** completo: **Authentication** (`anonymous` + `emailPassword`), **Cloud Firestore (`STANDARD`, `us-east1`)** y **Realtime Database (`rutagameweb-default-rtdb`, `us-central1`)** (`DEC-020`).
 - **Fecha de actualización:** 2026-12-07
 
-## Funcionalidades Terminadas
-- **Música de fondo con interruptor (`DEC-018`):**
-  - Pista `media/colombia8bit.mp3` servida en `/media/colombia8bit.mp3`, reproducida en bucle a volumen moderado (`0.28`) desde `SoundEffectsService` con desbloqueo limpio en la primera interacción del usuario cuando el navegador restringe el autoplay.
-  - Botón accesible `Música ON / Música OFF` en `HomeComponent`, `LobbyComponent` y `GameBoardComponent` con persistencia en `localStorage` (`ruta_colombia_music_v1`), independiente del control `Efectos ON / Efectos OFF`.
-- **Open Graph basado en la portada original (`DEC-018`):**
-  - Creada miniatura optimizada `public/og-portada.jpg` (`1200×800`, `258 KB`, proporción exacta `3:2` sin recorte de `img/portada.png`) para compatibilidad con WhatsApp, Facebook, Telegram y X.
-  - Añadidas etiquetas `canonical`, `og:*` y `twitter:*` en `src/index.html` con mensaje de invitación a jugar en `https://rutagameweb.web.app/`.
-- **Integración completa de las 21 ilustraciones PNG originales (`DEC-017`, `BL-006`):**
-  - Integrados `img/reverso.png` y las 13 cartas nuevas junto con `img/portada.png` y las 6 cartas previas, eliminando los SVG provisionales.
+## Funcionalidades Terminadas y Activas en Producción
+- **Perfiles e Historial en Cloud Firestore (`AuthService`, `ProfileComponent` en `/profile`):**
+  - Piloto Invitado (Auth Anónimo) o Correo/Contraseña con vinculación opcional, estadísticas acumuladas (`/users/{uid}`) e historial compartido por partida (`/matchHistory/{matchId}`).
+- **Salas Online e Invitaciones (`OnlineRoomService`, `OnlineLobbyComponent` en `/online`):**
+  - Creación de salas públicas/privadas (2 a 6 jugadores individuales) en `/roomCodes` (Firestore) y parrilla/presencia `onDisconnect` en `/rooms/{roomId}` (RTDB).
+  - Reconexión a partidas en curso (`myReconnectableRooms`, auto-recuperación al recargar navegador y botón `Reconectar` en Portada y `/online`) manteniendo asiento y mano privada.
+  - Eliminación completa de salas por parte del anfitrión (`deleteRoom` desde lista de salas, sala de espera o mesa de juego) con limpieza de Firestore + RTDB.
+  - Sincronización en tiempo real Host-Authoritative en `/games/{roomId}` con manos privadas aisladas por `uid`.
+- **Chat Flotante, Botón Flotante Móvil e Inspección de Zonas Rivales (`GameBoardComponent`):**
+  - `FloatingChatComponent` en tiempo real en salas online y notas rápidas en modo local.
+  - Botón flotante móvil `.mobile-draw-fab` en pantallas `< 768px` durante la fase de robo.
+  - Clic en cualquier competidor o pestaña de piloto para inspeccionar su zona completa (`CardZoneComponent`) sin perder visibilidad de tu mano propia.
+- **Identidad Visual y Audio (`DEC-017`, `DEC-018`):**
+  - 21 ilustraciones PNG originales en `img/`, favicon oficial `img/ruta-favicon.ico`, música de fondo `media/colombia8bit.mp3` con interruptor y Open Graph `public/og-portada.jpg`.
 
-## Archivos Creados o Modificados en Este Hito
-- `angular.json`
-- `src/index.html`
-- `public/og-portada.jpg`
-- `src/app/core/audio/sound-effects.service.ts` (+ `sound-effects.service.spec.ts`)
-- `src/app/features/home/home.component.ts`
-- `src/app/features/lobby/lobby.component.ts`
-- `src/app/features/table/game-board.component.ts`
-- Documentación sincronizada: `docs/DECISION_LOG.md`, `docs/PROGRESS.md`.
-
-## Pruebas y Verificaciones Ejecutadas
-1. `npx ng test --watch=false` (Vitest `4.1.12`): **7 archivos / 20 tests pasados (`0` fallos)**, incluyendo las 2 pruebas unitarias de `SoundEffectsService` (música de fondo, persistencia en `localStorage` y silencio de efectos).
-2. `npx ng build`: **exitoso (`0` errores)** verificando `media/colombia8bit.mp3` y `og-portada.jpg` en `dist/ruta-game-web/browser`.
-3. `firebase deploy --only hosting --project rutagameweb --non-interactive`: **despliegue exitoso (`44` archivos)** y verificación HTTP `200` en línea sobre `/media/colombia8bit.mp3`, `/og-portada.jpg` y etiquetas Open Graph en `https://rutagameweb.web.app/`.
-
-## Pendientes Restantes
-1. **Cantidades exactas de cartas del mazo colombiano (`COL-REG-02`)** y eventuales ajustes para 5–6 individuales (`COL-REG-04`) si difieren de la distribución base (`106` cartas jugables).
-
-## Próximo Paso
-Probar el juego completo con todas las cartas originales en **https://rutagameweb.web.app** (o localmente con `npm start`) e indicar si deseas ajustar el conteo de copias en `DEFAULT_DECK_COUNTS` o habilitar multijugador remoto en el futuro.
+## Pruebas y Despliegues Ejecutados
+1. `firebase deploy --only "firestore,database" --project rutagameweb --non-interactive`: reglas e índices de **Cloud Firestore** y reglas de **Realtime Database** compilados y publicados sin errores.
+2. `npx ng test --watch=false`: **8 archivos / 21 pruebas pasadas (`0` fallos)**.
+3. `npx ng build` y `firebase deploy --only hosting --project rutagameweb --non-interactive`: compilación y publicación en **https://rutagameweb.web.app**.

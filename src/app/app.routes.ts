@@ -11,7 +11,25 @@ export const routes: Routes = [
     path: 'lobby',
     loadComponent: () =>
       import('./features/lobby/lobby.component').then((m) => m.LobbyComponent),
-    title: 'RUTA — Sala de Espera'
+    title: 'RUTA — Nueva Partida Local'
+  },
+  {
+    path: 'profile',
+    loadComponent: () =>
+      import('./features/profile/profile.component').then((m) => m.ProfileComponent),
+    title: 'RUTA — Mi Perfil de Piloto'
+  },
+  {
+    path: 'online',
+    loadComponent: () =>
+      import('./features/online/online-lobby.component').then((m) => m.OnlineLobbyComponent),
+    title: 'RUTA — Salas Online'
+  },
+  {
+    path: 'online/:code',
+    loadComponent: () =>
+      import('./features/online/online-lobby.component').then((m) => m.OnlineLobbyComponent),
+    title: 'RUTA — Unirse a Sala Online'
   },
   {
     path: 'table',

@@ -11,6 +11,8 @@ import { Router } from '@angular/router';
 import gsap from 'gsap';
 import { AssetManagementService } from '../../core/assets/asset-management.service';
 import { SoundEffectsService } from '../../core/audio/sound-effects.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { OnlineRoomService } from '../../core/realtime/online-room.service';
 import { GameSessionService } from '../../core/session/game-session.service';
 import { AboutDialogComponent } from '../../shared/components/about-dialog/about-dialog.component';
 import { RulesDialogComponent } from '../../shared/components/rules-dialog/rules-dialog.component';
@@ -69,22 +71,42 @@ import { prefersReducedMotion } from '../../shared/utils/motion.util';
 
         <!-- Opciones principales requeridas bajo la portada -->
         <nav
-          class="w-full max-w-3xl flex flex-wrap items-center justify-center gap-3"
+          class="w-full max-w-4xl flex flex-wrap items-center justify-center gap-2.5 sm:gap-3"
           aria-label="Opciones principales de RUTA"
         >
           <button
             type="button"
-            class="ruta-btn ruta-btn-primary text-sm sm:text-base px-6 py-3"
+            class="ruta-btn ruta-btn-primary text-sm sm:text-base px-5 py-3"
+            (click)="goToOnline()"
+          >
+            <i class="fa-solid fa-earth-americas" aria-hidden="true"></i>
+            JUGAR ONLINE
+          </button>
+
+          <button
+            type="button"
+            class="ruta-btn ruta-btn-green text-sm sm:text-base px-5 py-3"
             (click)="goToNewGame()"
           >
             <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i>
             NUEVA PARTIDA
           </button>
 
-          @if (session.gameState() && session.gameState()!.phase !== 'finished') {
+          @if (onlineRooms.myReconnectableRooms().length > 0) {
             <button
               type="button"
               class="ruta-btn ruta-btn-green text-sm sm:text-base px-5 py-3"
+              (click)="reconnectFirstRoom()"
+            >
+              <i class="fa-solid fa-plug-circle-check" aria-hidden="true"></i>
+              RECONECTAR ({{ onlineRooms.myReconnectableRooms()[0].code }})
+            </button>
+          }
+
+          @if (session.gameState() && session.gameState()!.phase !== 'finished') {
+            <button
+              type="button"
+              class="ruta-btn ruta-btn-cream text-sm sm:text-base px-5 py-3"
               (click)="continueSavedMatch()"
             >
               <i class="fa-solid fa-play" aria-hidden="true"></i>
@@ -94,7 +116,16 @@ import { prefersReducedMotion } from '../../shared/utils/motion.util';
 
           <button
             type="button"
-            class="ruta-btn ruta-btn-cream text-sm sm:text-base px-5 py-3"
+            class="ruta-btn ruta-btn-cream text-sm sm:text-base px-4 py-3"
+            (click)="goToProfile()"
+          >
+            <i class="fa-solid fa-id-card" aria-hidden="true"></i>
+            {{ auth.profile()?.displayName || 'MI PERFIL' }}
+          </button>
+
+          <button
+            type="button"
+            class="ruta-btn ruta-btn-cream text-sm sm:text-base px-4 py-3"
             (click)="rulesOpen.set(true)"
           >
             <i class="fa-solid fa-book-open" aria-hidden="true"></i>
@@ -103,7 +134,7 @@ import { prefersReducedMotion } from '../../shared/utils/motion.util';
 
           <button
             type="button"
-            class="ruta-btn ruta-btn-blue text-sm sm:text-base px-5 py-3"
+            class="ruta-btn ruta-btn-blue text-sm sm:text-base px-4 py-3"
             (click)="aboutOpen.set(true)"
           >
             <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
@@ -148,6 +179,8 @@ export class HomeComponent implements AfterViewInit {
   protected readonly assets = inject(AssetManagementService);
   protected readonly session = inject(GameSessionService);
   protected readonly sounds = inject(SoundEffectsService);
+  protected readonly auth = inject(AuthService);
+  protected readonly onlineRooms = inject(OnlineRoomService);
   private readonly router = inject(Router);
 
   private readonly coverBox = viewChild<ElementRef<HTMLElement>>('coverBox');
@@ -173,7 +206,28 @@ export class HomeComponent implements AfterViewInit {
     void this.router.navigate(['/lobby']);
   }
 
+  protected goToOnline(): void {
+    void this.router.navigate(['/online']);
+  }
+
+  protected goToProfile(): void {
+    void this.router.navigate(['/profile']);
+  }
+
   protected continueSavedMatch(): void {
-    void this.router.navigate(['/table']);
+    void this.onlineRooms.restoreLastRoomIfAny().finally(() => {
+      void this.router.navigate(['/table']);
+    });
+  }
+
+  protected async reconnectFirstRoom(): Promise<void> {
+    const first = this.onlineRooms.myReconnectableRooms()[0];
+    if (!first) {
+      return;
+    }
+    const ok = await this.onlineRooms.reconnectToRoom(first.code);
+    if (ok) {
+      void this.router.navigate([first.status === 'playing' ? '/table' : '/online']);
+    }
   }
 }

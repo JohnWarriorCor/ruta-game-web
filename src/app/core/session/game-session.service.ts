@@ -21,6 +21,8 @@ import { MAX_PLAYERS, MIN_PLAYERS } from '../../engine/player-management/player-
 import { validateCardPlay } from '../../engine/rules/rule-validator';
 import { rankIndividualPlayers } from '../../engine/scoring/scoring-system';
 import { SoundEffectsService } from '../audio/sound-effects.service';
+import { AuthService } from '../auth/auth.service';
+import { OnlineRoomService } from '../realtime/online-room.service';
 
 export interface SavedMatchSummary {
   id: string;
@@ -48,9 +50,13 @@ const DEFAULT_PLAYER_SETUP: PlayerSetupInput[] = [
 
 @Injectable({ providedIn: 'root' })
 export class GameSessionService {
+  private readonly onlineRooms = inject(OnlineRoomService);
+  private readonly auth = inject(AuthService);
+  private readonly sounds = inject(SoundEffectsService);
+
   readonly playerSetup = signal<PlayerSetupInput[]>(this.loadSetup());
   readonly ruleConfig = signal<RuleConfig>({ ...DEFAULT_RULE_CONFIG });
-  readonly gameState = signal<GameState | null>(this.loadActiveGame());
+  private readonly localGameState = signal<GameState | null>(this.loadActiveGame());
   readonly matchHistory = signal<SavedMatchSummary[]>(this.loadMatchHistory());
   readonly usePrivacyCurtain = signal<boolean>(this.loadPrivacySetting());
 
@@ -59,8 +65,15 @@ export class GameSessionService {
   readonly targetSelectionCardId = signal<string | null>(null);
   readonly lastActionError = signal<string | null>(null);
 
-  private readonly sounds = inject(SoundEffectsService);
   private botTimer: ReturnType<typeof setTimeout> | null = null;
+
+  readonly isOnlineMatch = computed<boolean>(() =>
+    Boolean(this.onlineRooms.isInRoom() && this.onlineRooms.gameStateView())
+  );
+
+  readonly gameState = computed<GameState | null>(() =>
+    this.isOnlineMatch() ? this.onlineRooms.gameStateView() : this.localGameState()
+  );
 
   readonly activePlayer = computed<PlayerState | null>(() => {
     const state = this.gameState();
@@ -70,29 +83,70 @@ export class GameSessionService {
     return state.players[state.currentPlayerIndex] ?? null;
   });
 
+  /**
+   * En modo online siempre corresponde al jugador autenticado local; en modo local, al jugador en turno.
+   */
+  readonly myPlayer = computed<PlayerState | null>(() => {
+    const state = this.gameState();
+    if (!state) {
+      return null;
+    }
+    if (this.isOnlineMatch()) {
+      const uid = this.auth.user()?.uid;
+      return state.players.find((p) => p.id === uid) ?? null;
+    }
+    return this.activePlayer();
+  });
+
+  readonly canActInCurrentTurn = computed<boolean>(() => {
+    const state = this.gameState();
+    const active = this.activePlayer();
+    if (!state || !active || state.phase === 'finished') {
+      return false;
+    }
+    if (this.isOnlineMatch()) {
+      const uid = this.auth.user()?.uid;
+      return Boolean(uid && active.id === uid);
+    }
+    return !active.isBot;
+  });
+
+  readonly canRespondCoupFourre = computed<boolean>(() => {
+    const state = this.gameState();
+    if (!state || state.phase !== 'reaction' || !state.pendingCoupFourre) {
+      return false;
+    }
+    const targetId = state.pendingCoupFourre.targetPlayerId;
+    if (this.isOnlineMatch()) {
+      return this.auth.user()?.uid === targetId;
+    }
+    const target = state.players.find((p) => p.id === targetId);
+    return Boolean(target && !target.isBot);
+  });
+
   readonly rankedPlayers = computed<PlayerState[]>(() => {
     const state = this.gameState();
     return state ? rankIndividualPlayers(state.players) : [];
   });
 
   readonly selectedCard = computed<CardInstance | null>(() => {
-    const player = this.activePlayer();
+    const owner = this.myPlayer();
     const id = this.selectedCardId();
-    if (!player || !id) {
+    if (!owner || !id) {
       return null;
     }
-    return player.hand.find((c) => c.id === id) ?? null;
+    return owner.hand.find((c) => c.id === id) ?? null;
   });
 
   readonly handValidations = computed<Record<string, MoveValidation>>(() => {
     const state = this.gameState();
-    const player = this.activePlayer();
-    if (!state || !player) {
+    const owner = this.myPlayer();
+    if (!state || !owner) {
       return {};
     }
     const map: Record<string, MoveValidation> = {};
-    for (const card of player.hand) {
-      map[card.id] = validateCardPlay(state, player, card);
+    for (const card of owner.hand) {
+      map[card.id] = validateCardPlay(state, owner, card);
     }
     return map;
   });
@@ -110,7 +164,7 @@ export class GameSessionService {
       this.saveJson(STORAGE_KEYS.setup, this.playerSetup());
     });
     effect(() => {
-      this.saveJson(STORAGE_KEYS.activeGame, this.gameState());
+      this.saveJson(STORAGE_KEYS.activeGame, this.localGameState());
     });
     effect(() => {
       this.saveJson(STORAGE_KEYS.history, this.matchHistory());
@@ -119,7 +173,7 @@ export class GameSessionService {
       this.saveJson(STORAGE_KEYS.privacyCurtain, this.usePrivacyCurtain());
     });
 
-    const existing = this.gameState();
+    const existing = this.localGameState();
     if (existing && existing.phase !== 'finished') {
       this.scheduleBotIfNeeded(existing);
     }
@@ -172,9 +226,19 @@ export class GameSessionService {
   }
 
   startNewMatch(): void {
+    if (this.isOnlineMatch()) {
+      if (this.onlineRooms.isHost()) {
+        this.selectedCardId.set(null);
+        this.targetSelectionCardId.set(null);
+        this.lastActionError.set(null);
+        void this.onlineRooms.startOnlineMatch();
+      }
+      return;
+    }
+
     this.clearBotTimer();
     const state = createInitialGameState(this.playerSetup(), this.ruleConfig());
-    this.gameState.set(state);
+    this.localGameState.set(state);
     this.selectedCardId.set(null);
     this.targetSelectionCardId.set(null);
     this.lastActionError.set(null);
@@ -204,6 +268,20 @@ export class GameSessionService {
     if (!current) {
       return;
     }
+
+    if (this.isOnlineMatch()) {
+      if (!this.canActInCurrentTurn() || current.phase !== 'draw') {
+        this.lastActionError.set('Espera tu turno para robar carta.');
+        return;
+      }
+      this.sounds.play('draw');
+      this.selectedCardId.set(null);
+      this.targetSelectionCardId.set(null);
+      this.lastActionError.set(null);
+      void this.onlineRooms.submitDraw(source);
+      return;
+    }
+
     const res = drawCard(current, source);
     if (res.error) {
       this.lastActionError.set(res.error);
@@ -218,6 +296,34 @@ export class GameSessionService {
     if (!current) {
       return;
     }
+
+    if (this.isOnlineMatch()) {
+      if (!this.canActInCurrentTurn() || current.phase !== 'action') {
+        this.lastActionError.set('Solo puedes jugar cartas durante tu turno.');
+        return;
+      }
+      const actor = this.myPlayer();
+      const card = actor?.hand.find((c) => c.id === cardId);
+      if (!actor || !card) {
+        return;
+      }
+      const validation = validateCardPlay(current, actor, card, targetPlayerId);
+      if (!validation.valid) {
+        if (validation.requiresTarget) {
+          this.targetSelectionCardId.set(cardId);
+          this.lastActionError.set(null);
+          return;
+        }
+        this.lastActionError.set(validation.reason ?? 'Jugada no permitida.');
+        return;
+      }
+      this.selectedCardId.set(null);
+      this.targetSelectionCardId.set(null);
+      this.lastActionError.set(null);
+      void this.onlineRooms.submitPlay(cardId, targetPlayerId);
+      return;
+    }
+
     const actor = current.players[current.currentPlayerIndex];
     const card = actor.hand.find((c) => c.id === cardId);
     if (!card) {
@@ -264,6 +370,20 @@ export class GameSessionService {
     if (!current) {
       return;
     }
+
+    if (this.isOnlineMatch()) {
+      if (!this.canActInCurrentTurn() || current.phase !== 'action') {
+        this.lastActionError.set('Solo puedes descartar durante tu turno.');
+        return;
+      }
+      this.sounds.play('draw');
+      this.selectedCardId.set(null);
+      this.targetSelectionCardId.set(null);
+      this.lastActionError.set(null);
+      void this.onlineRooms.submitDiscard(cardId);
+      return;
+    }
+
     const prevPlayer = current.currentPlayerIndex;
     const res = discardCard(current, cardId);
     if (res.error) {
@@ -279,6 +399,16 @@ export class GameSessionService {
     if (!current) {
       return;
     }
+
+    if (this.isOnlineMatch()) {
+      if (!this.canRespondCoupFourre()) {
+        return;
+      }
+      this.sounds.play(accept ? 'coup_fourre' : 'hazard');
+      void this.onlineRooms.submitCoupFourre(accept);
+      return;
+    }
+
     const prevPlayer = current.currentPlayerIndex;
     const res = resolveCoupFourre(current, accept);
     if (res.error) {
@@ -295,14 +425,14 @@ export class GameSessionService {
 
   clearActiveMatch(): void {
     this.clearBotTimer();
-    this.gameState.set(null);
+    this.localGameState.set(null);
     this.selectedCardId.set(null);
     this.targetSelectionCardId.set(null);
     this.lastActionError.set(null);
   }
 
   private applyStateTransition(nextState: GameState, playerChanged: boolean): void {
-    this.gameState.set(nextState);
+    this.localGameState.set(nextState);
     this.selectedCardId.set(null);
     this.targetSelectionCardId.set(null);
     this.lastActionError.set(null);
@@ -324,7 +454,7 @@ export class GameSessionService {
 
   private scheduleBotIfNeeded(state: GameState): void {
     this.clearBotTimer();
-    if (state.phase === 'finished') {
+    if (this.isOnlineMatch() || state.phase === 'finished') {
       return;
     }
 
@@ -344,7 +474,7 @@ export class GameSessionService {
     }
 
     this.botTimer = setTimeout(() => {
-      const latest = this.gameState();
+      const latest = this.localGameState();
       if (!latest || latest.phase === 'finished') {
         return;
       }

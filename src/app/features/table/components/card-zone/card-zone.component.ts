@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { CardCode } from '../../../../engine/models/card.model';
 import { PlayerState } from '../../../../engine/models/game.model';
 import { GameCardComponent } from '../../../../shared/components/game-card/game-card.component';
@@ -66,12 +66,26 @@ interface DistanceStackView {
     }
   `,
   template: `
-    <section class="driving-zone" aria-label="Zona de juego del participante activo">
+    <section
+      class="driving-zone"
+      [class.border-[#344E69]]="isViewingOther()"
+      aria-label="Zona de juego inspeccionada"
+    >
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div class="flex items-center gap-2 flex-wrap">
           <span class="font-display text-sm sm:text-base text-[#E9D8B5]">
             Zona de {{ player().name }}
           </span>
+          @if (isViewingOther()) {
+            <button
+              type="button"
+              class="px-2 py-0.5 rounded-full bg-[#D9A441] text-[#2B261F] font-card text-[11px] font-bold hover:brightness-105 cursor-pointer"
+              (click)="returnToMine.emit()"
+            >
+              <i class="fa-solid fa-rotate-left mr-1" aria-hidden="true"></i>
+              Volver a mi zona
+            </button>
+          }
           <span class="px-2 py-0.5 rounded bg-[#D9A441] text-[#2B261F] font-card text-xs font-bold">
             {{ player().distanceKm }} / {{ targetKm() }} KM
           </span>
@@ -169,6 +183,9 @@ interface DistanceStackView {
 export class CardZoneComponent {
   readonly player = input.required<PlayerState>();
   readonly targetKm = input<number>(1000);
+  readonly isViewingOther = input<boolean>(false);
+
+  readonly returnToMine = output<void>();
 
   protected readonly distanceStacks = computed<DistanceStackView[]>(() => {
     const counts = this.player().distanceCounts;
